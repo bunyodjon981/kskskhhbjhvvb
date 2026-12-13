@@ -1,0 +1,285 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'bunyodjon370@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserWalletProfile(data) {
+      return data.keys().hasAll([
+               'userId', 'email', 'displayName', 'activeIgUserId',
+               'activeIgUsername', 'activeIgProfilePic', 'balanceSom', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'email', 'displayName', 'activeIgUserId',
+               'activeIgUsername', 'activeIgProfilePic', 'balanceSom', 'lastRefundOrderId',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && isValidId(data.userId) &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             data.activeIgUserId is string && data.activeIgUserId.size() <= 64 &&
+             data.activeIgUsername is string && data.activeIgUsername.size() <= 64 &&
+             data.activeIgProfilePic is string && data.activeIgProfilePic.size() <= 1024 &&
+             data.balanceSom is int && data.balanceSom >= 0 && data.balanceSom <= 1000000000 &&
+             (!('lastRefundOrderId' in data) || (data.lastRefundOrderId is string && data.lastRefundOrderId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'amountDelta', 'newBalance', 'read', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'title', 'message', 'amountDelta', 'newBalance', 'read', 'createdAt']) &&
+             data.userId is string && isValidId(data.userId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.amountDelta is int && data.amountDelta >= -100000000 && data.amountDelta <= 100000000 &&
+             data.newBalance is int && data.newBalance >= 0 && data.newBalance <= 1000000000 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidServicePackage(data) {
+      return data.keys().hasAll(['serviceType', 'title', 'quantity', 'priceSom', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['serviceType', 'title', 'quantity', 'priceSom', 'active', 'createdAt', 'updatedAt']) &&
+             data.serviceType is string && data.serviceType in ['VIDEO_LIKE', 'FOLLOWERS', 'COMMENT'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 10000 &&
+             data.priceSom is int && data.priceSom >= 100 && data.priceSom <= 100000000 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidServiceOrder(data) {
+      return data.keys().hasAll([
+               'userId', 'serviceType', 'packageId', 'packageTitle', 'quantity',
+               'completedCount', 'totalPriceSom', 'refundedSom', 'targetInput',
+               'targetId', 'targetTitle', 'targetPreviewUrl', 'commentMode',
+               'status', 'actorAccountIds', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'serviceType', 'packageId', 'packageTitle', 'quantity',
+               'completedCount', 'totalPriceSom', 'refundedSom', 'targetInput',
+               'targetId', 'targetTitle', 'targetPreviewUrl', 'commentMode',
+               'status', 'actorAccountIds', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && isValidId(data.userId) &&
+             data.serviceType is string && data.serviceType in ['VIDEO_LIKE', 'FOLLOWERS', 'COMMENT'] &&
+             data.packageId is string && data.packageId.size() >= 1 && data.packageId.size() <= 128 &&
+             data.packageTitle is string && data.packageTitle.size() >= 1 && data.packageTitle.size() <= 120 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 10000 &&
+             data.completedCount is int && data.completedCount >= 0 && data.completedCount <= data.quantity &&
+             data.totalPriceSom is int && data.totalPriceSom >= 0 && data.totalPriceSom <= 100000000 &&
+             data.refundedSom is int && data.refundedSom >= 0 && data.refundedSom <= data.totalPriceSom &&
+             data.targetInput is string && data.targetInput.size() >= 1 && data.targetInput.size() <= 500 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.targetTitle is string && data.targetTitle.size() <= 200 &&
+             data.targetPreviewUrl is string && data.targetPreviewUrl.size() <= 1024 &&
+             data.commentMode is string && data.commentMode in ['', 'AUTO', 'MANUAL'] &&
+             data.status is string && data.status in ['RUNNING', 'COMPLETED', 'CANCELLED', 'REFUNDED'] &&
+             data.actorAccountIds is list && data.actorAccountIds.size() <= 100 &&
+             (data.actorAccountIds.size() == 0 || data.actorAccountIds[0] is string) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPoolIgAccount(data) {
+      return data.keys().hasAll([
+               'igUserId', 'username', 'fullName', 'profilePicUrl',
+               'sessionId', 'csrfToken', 'cookiesRaw', 'addedByUid',
+               'active', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'igUserId', 'username', 'fullName', 'profilePicUrl',
+               'sessionId', 'csrfToken', 'cookiesRaw', 'addedByUid',
+               'active', 'createdAt', 'updatedAt'
+             ]) &&
+             data.igUserId is string && isValidId(data.igUserId) &&
+             data.username is string && data.username.size() <= 64 &&
+             data.fullName is string && data.fullName.size() <= 120 &&
+             data.profilePicUrl is string && data.profilePicUrl.size() <= 1024 &&
+             data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 1024 &&
+             data.csrfToken is string && data.csrfToken.size() <= 256 &&
+             data.cookiesRaw is string && data.cookiesRaw.size() <= 4096 &&
+             data.addedByUid is string && isValidId(data.addedByUid) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCatalogMeta(data) {
+      return data.keys().hasAll(['seeded', 'updatedAt']) &&
+             data.keys().hasOnly(['seeded', 'updatedAt']) &&
+             data.seeded is bool &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+             data.keys().hasOnly(['email', 'createdAt']) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserWalletProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().balanceSom == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserWalletProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['balanceSom', 'updatedAt'])) ||
+                         (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'activeIgUserId', 'activeIgUsername', 'activeIgProfilePic', 'updatedAt'])) ||
+                         (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['balanceSom', 'updatedAt']) && incoming().balanceSom <= existing().balanceSom && incoming().balanceSom >= 0) ||
+                         (isOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['balanceSom', 'lastRefundOrderId', 'updatedAt']) &&
+                          'lastRefundOrderId' in incoming() &&
+                          isValidId(incoming().lastRefundOrderId) &&
+                          exists(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)) &&
+                          get(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.userId == request.auth.uid &&
+                          get(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.status == 'RUNNING' &&
+                          getAfter(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.status in ['CANCELLED', 'REFUNDED'] &&
+                          incoming().balanceSom <= existing().balanceSom + get(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.totalPriceSom)
+                       );
+
+      allow delete: if false;
+
+      match /notifications/{notificationId} {
+        allow get: if isSignedIn() && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isAdmin() &&
+                         isValidId(notificationId) &&
+                         isValidUserNotification(incoming()) &&
+                         incoming().userId == userId;
+        allow update: if isSignedIn() &&
+                         isValidId(notificationId) &&
+                         isValidUserNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() ||
+                           (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+                         );
+        allow delete: if isSignedIn() && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /service_packages/{packageId} {
+      allow get: if isSignedIn() && isValidId(packageId);
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(packageId) && isValidServicePackage(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(packageId) &&
+                       isValidServicePackage(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(packageId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidServiceOrder(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'RUNNING' &&
+                       incoming().completedCount == 0 &&
+                       incoming().refundedSom == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidServiceOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'RUNNING' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'completedCount', 'refundedSom', 'status', 'actorAccountIds',
+                            'targetId', 'targetTitle', 'targetPreviewUrl', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /ig_pool_accounts/{igUserId} {
+      allow get: if isSignedIn() && isValidId(igUserId);
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(igUserId) &&
+                       isValidPoolIgAccount(incoming()) &&
+                       incoming().igUserId == igUserId &&
+                       incoming().addedByUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(igUserId) &&
+                       isValidPoolIgAccount(incoming()) &&
+                       incoming().igUserId == existing().igUserId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (existing().addedByUid == request.auth.uid &&
+                          incoming().addedByUid == existing().addedByUid) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']) &&
+                          incoming().active == false)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(igUserId) && (isAdmin() || existing().addedByUid == request.auth.uid);
+    }
+
+    match /catalog_meta/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn() && existing().seeded is bool;
+      allow create: if isAdmin() && isValidId(docId) && isValidCatalogMeta(incoming());
+      allow update: if isAdmin() && isValidId(docId) && isValidCatalogMeta(incoming());
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, create, update, delete: if isAdmin() && isValidId(uid) && (request.method == 'list' || request.method == 'delete' || isValidAdminRecord(incoming()));
+    }
+  }
+}

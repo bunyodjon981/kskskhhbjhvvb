@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserWalletProfile": {
+      "title": "UserWalletProfile",
+      "description": "Authenticated user profile, active Instagram link, and balance wallet in UZS",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Google account email" },
+        "displayName": { "type": "string", "description": "Google display name" },
+        "activeIgUserId": { "type": "string", "description": "Currently active Instagram user ID" },
+        "activeIgUsername": { "type": "string", "description": "Currently active Instagram username" },
+        "activeIgProfilePic": { "type": "string", "description": "Currently active Instagram avatar URL" },
+        "balanceSom": { "type": "integer", "description": "Wallet balance in UZS" },
+        "lastRefundOrderId": { "type": "string", "description": "Last cancelled order ID used for atomic refund verification" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "activeIgUserId",
+        "activeIgUsername",
+        "activeIgProfilePic",
+        "balanceSom",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app balance update notification sent by Admin to a specific user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Target Firebase Auth UID" },
+        "title": { "type": "string", "description": "Notification title" },
+        "message": { "type": "string", "description": "Notification body message" },
+        "amountDelta": { "type": "integer", "description": "Balance change amount in UZS" },
+        "newBalance": { "type": "integer", "description": "Resulting wallet balance in UZS" },
+        "read": { "type": "boolean", "description": "Whether user has read the notification" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "title", "message", "amountDelta", "newBalance", "read", "createdAt"]
+    },
+    "ServicePackage": {
+      "title": "ServicePackage",
+      "description": "Admin-managed service package (Likes, Followers, Comments)",
+      "type": "object",
+      "properties": {
+        "serviceType": { "type": "string", "enum": ["VIDEO_LIKE", "FOLLOWERS", "COMMENT"] },
+        "title": { "type": "string", "description": "Display label e.g. 5 ta like" },
+        "quantity": { "type": "integer", "description": "Number of likes, followers, or comments" },
+        "priceSom": { "type": "integer", "description": "Price in UZS" },
+        "active": { "type": "boolean", "description": "Whether package is visible to users" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["serviceType", "title", "quantity", "priceSom", "active", "createdAt", "updatedAt"]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "User order for likes, followers, or comments executed across pool accounts",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "serviceType": { "type": "string", "enum": ["VIDEO_LIKE", "FOLLOWERS", "COMMENT"] },
+        "packageId": { "type": "string", "description": "Package identifier" },
+        "packageTitle": { "type": "string", "description": "Package label snapshot" },
+        "quantity": { "type": "integer", "description": "Requested count" },
+        "completedCount": { "type": "integer", "description": "Completed actions count" },
+        "totalPriceSom": { "type": "integer", "description": "Total charged UZS" },
+        "refundedSom": { "type": "integer", "description": "Refunded UZS if cancelled or exhausted" },
+        "targetInput": { "type": "string", "description": "Target Instagram URL or username" },
+        "targetId": { "type": "string", "description": "Resolved media ID or target user ID" },
+        "targetTitle": { "type": "string", "description": "Resolved target display label" },
+        "targetPreviewUrl": { "type": "string", "description": "Preview thumbnail URL" },
+        "commentMode": { "type": "string", "enum": ["", "AUTO", "MANUAL"] },
+        "status": { "type": "string", "enum": ["RUNNING", "COMPLETED", "CANCELLED", "REFUNDED"] },
+        "actorAccountIds": { "type": "array", "description": "Pool IG account IDs used in this order" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "serviceType",
+        "packageId",
+        "packageTitle",
+        "quantity",
+        "completedCount",
+        "totalPriceSom",
+        "refundedSom",
+        "targetInput",
+        "targetId",
+        "targetTitle",
+        "targetPreviewUrl",
+        "commentMode",
+        "status",
+        "actorAccountIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PoolIgAccount": {
+      "title": "PoolIgAccount",
+      "description": "Shared Instagram session account stored in cloud pool",
+      "type": "object",
+      "properties": {
+        "igUserId": { "type": "string", "description": "Instagram numeric user ID" },
+        "username": { "type": "string", "description": "Instagram username" },
+        "fullName": { "type": "string", "description": "Instagram full name" },
+        "profilePicUrl": { "type": "string", "description": "Instagram avatar URL" },
+        "sessionId": { "type": "string", "description": "Instagram sessionid cookie" },
+        "csrfToken": { "type": "string", "description": "Instagram csrftoken cookie" },
+        "cookiesRaw": { "type": "string", "description": "Serialized session cookie string" },
+        "addedByUid": { "type": "string", "description": "Firebase Auth UID of uploader" },
+        "active": { "type": "boolean", "description": "Whether session is still valid on Instagram" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "igUserId",
+        "username",
+        "fullName",
+        "profilePicUrl",
+        "sessionId",
+        "csrfToken",
+        "cookiesRaw",
+        "addedByUid",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogMeta": {
+      "title": "CatalogMeta",
+      "description": "Catalog initialization metadata",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit admin role grant document",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWalletProfile" },
+      "description": "User wallet profile and active Instagram linkage"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "User balance notifications"
+    },
+    "/service_packages/{packageId}": {
+      "schema": { "$ref": "#/entities/ServicePackage" },
+      "description": "Shared service pricing packages managed by admin"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ServiceOrder" },
+      "description": "Paid service orders"
+    },
+    "/ig_pool_accounts/{igUserId}": {
+      "schema": { "$ref": "#/entities/PoolIgAccount" },
+      "description": "Connected Instagram pool accounts"
+    },
+    "/catalog_meta/{docId}": {
+      "schema": { "$ref": "#/entities/CatalogMeta" },
+      "description": "Catalog seeding state"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role documents"
+    }
+  }
+}
